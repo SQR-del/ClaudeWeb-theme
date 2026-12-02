@@ -1,0 +1,7 @@
+# Font files are never committed: use only fonts you have the right to use,
+# and keep them on your own machine (see fonts/README.md).
+fonts/*
+!fonts/README.md
+
+.DS_Store
+Thumbs.db
