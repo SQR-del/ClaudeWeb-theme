@@ -15,7 +15,7 @@
 | ClaudeWeb | 对应 Desktop | 变化 |
 | --- | --- | --- |
 | 聊天模式 | Chat 页 | 一行输入框，只有文字和 ↵ 发送键；「+」、语音输入和「Claude 是 AI，可能会犯错。」在下一行，模型和模式在其右侧；对话里的占位文字是「回复」；回复下方不显示模型名和时间 |
-| 代码模式 | Code 页 | 一行卡片，「+」在左、语音输入在右；有草稿时才出现陶土色发送按钮；右侧栏多一节「环境」，上下文明细默认展开 |
+| 代码模式 | Code 页 | 一行卡片，「+」在左、语音输入在右；有草稿时才出现陶土色发送按钮；右侧栏按 Desktop 排版：「环境」一组，分隔线下是上下文用量和分类明细 |
 
 两种模式共用：
 - **配色**：默认是经典的 Claude 米色。页面 `#FAF9F5`、侧边栏 `#F5F4ED`、消息气泡 `#F0EEE6`、深色模式 `#262624`。设置里可以换成 Desktop 较新的微暖灰或中性灰。
@@ -35,9 +35,13 @@
 - **语音输入**：麦克风按钮，用的是浏览器的语音识别。Chrome 会把声音发给 Google 的语音服务，Edge 发给微软的。
 - **朗读**：每条回复下面有喇叭按钮，用系统自带的语音朗读。
 - **前进 / 后退按钮**。
-- **代码模式右侧栏**：「环境」一节显示服务器和项目文件夹；上下文明细默认展开。
+- **长会话也能开侧边聊天**：ClaudeWeb 会把整段会话（包括所有工具输出）作为侧边聊天的上下文发给服务器，超过 200 万字符就无法创建。插件会在发送前精简：先截短工具输出和思考过程，还不够再省略最早的消息，并弹出提示告诉你。
+- **右侧栏按 Desktop 排版**：
+  - 「环境」一组：服务器、项目文件夹，以及 ClaudeWeb 的记忆、连接器、侧边聊天（点开即可展开）。
+  - 分隔线下面是「上下文」：「已使用 36%」和「36.1万 / 100万」、细的分段彩色条；分类按大小排列，缓冲区和可用空间、延迟加载的工具各成一组；最后是可展开的 MCP 工具和记忆文件列表。数字用 Desktop 的写法（中文界面用「万」）。
+  - 代码模式下上下文明细默认展开。设置里可以关掉这套排版。
 
-上下文用量明细是 ClaudeWeb 本来就有的，插件只改了样式。Desktop 的 Remote Control、自动压缩阈值、点赞 / 点踩、语音对话模式和分享，插件做不到。
+分类明细的数据来自 ClaudeWeb（Claude CLI 返回后才有）。Desktop 的 Remote Control、自动压缩阈值、「指令」、点赞 / 点踩、语音对话模式和分享，插件做不到。
 
 ### 安装
 
@@ -92,7 +96,7 @@ A [ClaudeWeb](https://github.com/isAlexYoung/ClaudeWeb) plugin that makes Claude
 | ClaudeWeb | Claude Desktop | What changes |
 | --- | --- | --- |
 | Chat mode | Chat tab | One-row box with only the text and a ↵ send key; "+", dictation and "Claude is AI and can make mistakes." on the row below, model and mode on its right; "Reply" placeholder; no model name or time under replies |
-| Code mode | Code tab | One-row card with "+" inside on the left and dictation on the right; the clay send button appears only once you type; an Environment section and open context details in the right panel |
+| Code mode | Code tab | One-row card with "+" inside on the left and dictation on the right; the clay send button appears only once you type; the right panel laid out as in Desktop: an Environment group, then context usage and its breakdown |
 
 Shared by both modes:
 - **Palette**: the classic Claude cream by default (`#FAF9F5` page, `#F5F4ED` sidebar, `#F0EEE6` bubbles, `#262624` in dark mode). The settings offer Desktop's newer subtle warm greys or its neutral greys instead.
@@ -112,9 +116,13 @@ Shared by both modes:
 - **Dictation**: a microphone button using the browser's speech recognition. Chrome sends audio to Google's speech service; Edge sends it to Microsoft's.
 - **Read aloud**: a speaker button under each reply, using the system's voices.
 - **Back and forward buttons**.
-- **Code mode's right panel**: an Environment section (server and project folder), with the context details open by default.
+- **Side chats in long sessions**: ClaudeWeb sends the whole conversation (every tool output included) as a side chat's context, and its server refuses more than 2,000,000 characters. The plugin trims it on the way out (tool output and thinking first, then the oldest messages) and tells you when it did.
+- **The right panel laid out as in Desktop**:
+  - An Environment group: the server, the project folder, and ClaudeWeb's memory, connectors and side chats as rows that expand in place.
+  - Below a divider, Context: "36% used" with "361k / 1M", a thin stacked bar, the categories largest first, then the buffer and free space and the deferred tools as their own groups, then expandable MCP tools and memory files lists.
+  - In Code mode the context details open by default. The layout can be switched off in the settings.
 
-ClaudeWeb already shows the context breakdown; the plugin only restyles it. A plugin cannot add Remote Control, the auto-compact threshold, thumbs up/down, voice mode or Share.
+The breakdown data comes from ClaudeWeb (once the Claude CLI reports it). A plugin cannot add Remote Control, the auto-compact threshold, Instructions, thumbs up/down, voice mode or Share.
 
 ### Install
 

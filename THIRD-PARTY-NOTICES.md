@@ -1,9 +1,10 @@
 # Third-party notices
 
 The interface icons drawn by `index.js` (chevron-left, chevron-right, mic,
-square, volume-2, monitor, folder, plus, corner-down-left) are taken or adapted
-from [Lucide](https://lucide.dev). Some of them (chevron-left, chevron-right,
-square, monitor, plus, corner-down-left) derive from the Feather project.
+square, volume-2, monitor, folder, plus, corner-down-left, plug,
+message-square, brain) are taken or adapted from [Lucide](https://lucide.dev).
+Some of them (chevron-left, chevron-right, square, monitor, plus,
+corner-down-left) derive from the Feather project.
 Lucide's license, as published at
 <https://github.com/lucide-icons/lucide/blob/main/LICENSE>:
 

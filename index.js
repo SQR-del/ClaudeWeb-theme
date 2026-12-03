@@ -15,7 +15,7 @@
 // Fonts: none are bundled. WOFF2 files put in fonts/ (see fonts/README.md) are
 // used when present; otherwise ClaudeWeb's own Inter / Source Serif 4 apply.
 
-const VERSION = '2.4.0';
+const VERSION = '2.6.0';
 const FONT_CACHE = 'claude-desktop-theme-fonts';
 const SETTINGS_KEY = 'settings.v2';
 
@@ -41,8 +41,10 @@ const DEFAULTS = {
   environment: true,
   expandContext: true,
   dragSessions: true, // drag conversations in the sidebar
+  panelLayout: true, // right panel laid out as in Desktop: Environment group, context breakdown
+  sideChatFit: true, // long sessions can still open side chats (context trimmed to ClaudeWeb's limit)
 };
-const FEATURE_KEYS = ['hideClawd', 'dictation', 'readAloud', 'navButtons', 'environment', 'expandContext', 'dragSessions'];
+const FEATURE_KEYS = ['hideClawd', 'dictation', 'readAloud', 'navButtons', 'environment', 'expandContext', 'dragSessions', 'panelLayout', 'sideChatFit'];
 
 const state = {
   api: null,
@@ -118,6 +120,8 @@ const STRINGS = {
     reply: '回复',
     dropToPin: '拖到这里置顶',
     dragFailed: '没能移动这个会话：当前版本的 ClaudeWeb 不支持这个操作。',
+    sideChatTrimmed: '会话太长，侧边聊天带上的是精简后的上下文（工具输出已截短）。',
+    sideChatTrimmedOld: (n) => `会话太长，侧边聊天带上的是精简后的上下文：工具输出已截短，最早的 ${n} 条消息已省略。`,
   },
   en: {
     back: 'Back',
@@ -140,6 +144,8 @@ const STRINGS = {
     reply: 'Reply',
     dropToPin: 'Drop here to pin',
     dragFailed: 'Could not move this conversation in this version of ClaudeWeb.',
+    sideChatTrimmed: 'This conversation is long, so the side chat got a trimmed context (tool output shortened).',
+    sideChatTrimmedOld: (n) => `This conversation is long, so the side chat got a trimmed context: tool output shortened and the ${n} oldest messages left out.`,
   },
 };
 const L = () => STRINGS[uiLocale()];
@@ -147,6 +153,11 @@ const L = () => STRINGS[uiLocale()];
 // --------------------------------------------------------------- the look
 
 const ICON_PLUS = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E\")";
+const maskIcon = (paths) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'>${paths}</svg>`)}")`;
+const ICON_PLUG = maskIcon("<path d='M12 22v-5'/><path d='M9 8V2'/><path d='M15 8V2'/><path d='M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z'/>");
+const ICON_CHAT = maskIcon("<path d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/>");
+const ICON_BRAIN = maskIcon("<path d='M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z'/><path d='M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z'/><path d='M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4'/><path d='M17.599 6.5a3 3 0 0 0 .399-1.375'/><path d='M6.003 5.125A3 3 0 0 0 6.401 6.5'/><path d='M3.477 10.896a4 4 0 0 1 .585-.396'/><path d='M19.938 10.5a4 4 0 0 1 .585.396'/><path d='M6 18a4 4 0 0 1-1.967-.516'/><path d='M19.967 17.484A4 4 0 0 1 18 18'/>");
+const ICON_CHEVRON = maskIcon("<path d='m9 18 6-6-6-6'/>");
 const ICON_RETURN ="url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 4v7a4 4 0 0 1-4 4H4'/%3E%3Cpath d='m9 10-5 5 5 5'/%3E%3C/svg%3E\")";
 
 // Three palettes, measured from Claude Desktop:
@@ -311,6 +322,9 @@ function modeBlock(selector, scheme, t, s) {
   --cdt-composer-shadow-focus: ${t.composerShadowFocus};
   --cdt-pop-shadow: ${t.popShadow};
   --cdt-card-shadow: ${t.cardShadow};
+  --cdt-ctx-track: ${scheme === 'dark' ? 'rgb(255 255 255 / 10%)' : 'rgb(0 0 0 / 7%)'};
+  --cdt-ctx-soft: ${scheme === 'dark' ? 'rgb(255 255 255 / 30%)' : '#c2c2c2'};
+  --cdt-ctx-grey: ${scheme === 'dark' ? '#8e8e8c' : '#878787'};
   --cdt-reply-weight: ${scheme === 'dark' && s.replyFont === 'serif' ? 360 : 400};
 ${workspace}
   --background: ${h.background};
@@ -349,6 +363,158 @@ function paletteCss(s) {
 ${modeBlock('html:root[data-theme=warm], html:root[data-theme=light]', 'light', p.light, s)}
 
 ${modeBlock('html:root[data-theme=dark]', 'dark', p.dark, s)}`;
+}
+
+// Desktop's right panel: an Environment group (server, folder, then ClaudeWeb's
+// memory / connectors / side chats as rows), a divider, then Context with the
+// breakdown drawn by ensureContextPanel(). Only CSS order changes the layout,
+// so ClaudeWeb's own buttons and lists keep working.
+function panelCss() {
+  const row = [
+    'aside.workspace-inspector-overview > .workspace-inspector-heading:not(:has(.workspace-context-capsule))',
+    '.side-chat-inspector > .workspace-inspector-heading',
+    '.project-memory-inspector > .workspace-inspector-heading',
+  ];
+  const sel = (suffix) => row.map((r) => r + suffix).join(',\n');
+  const ctxHead = 'aside.workspace-inspector-overview > .workspace-inspector-heading:has(.workspace-context-capsule)';
+  return `
+/* ---------- right panel: Desktop layout ---------- */
+aside.workspace-inspector-overview > * { order: 9; }
+aside.workspace-inspector-overview > .cdt-env { order: 1; padding-bottom: 0; border-bottom: 0; }
+aside.workspace-inspector-overview > .project-memory-inspector { order: 2; }
+${row[0]}, aside.workspace-inspector-overview > .workspace-connectors-disclosure { order: 3; }
+aside.workspace-inspector-overview > .side-chat-inspector { order: 4; }
+aside.workspace-inspector-overview:not(:has(> .cdt-env)) { padding-top: 8px; }
+${ctxHead}, aside.workspace-inspector-overview > .workspace-context-disclosure { order: 5; }
+${sel('')} {
+  width: auto;
+  min-height: 32px;
+  margin: 0 8px;
+  padding: 0 8px;
+  gap: 12px;
+  border: 0 !important;
+  border-radius: 8px;
+  background: none;
+  font-family: var(--cdt-sans);
+}
+${sel(':hover')} { background: var(--cdt-hover); }
+${sel('::before')} {
+  content: "";
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  background: var(--cdt-text-2);
+  -webkit-mask: var(--cdt-row-icon) center / contain no-repeat;
+  mask: var(--cdt-row-icon) center / contain no-repeat;
+}
+${row[0]} { --cdt-row-icon: ${ICON_PLUG}; }
+${row[1]} { --cdt-row-icon: ${ICON_CHAT}; }
+${row[2]} { --cdt-row-icon: ${ICON_BRAIN}; }
+${sel(' > h2')} { order: 1; font-size: 14px; font-weight: 400; color: var(--cdt-text); }
+${sel(' > svg')} { order: 2; margin-left: auto; width: 14px; height: 14px; color: var(--cdt-text-3); }
+.side-chat-inspector, .project-memory-inspector { min-height: 0 !important; border: 0 !important; }
+/* what those rows open lines up with the rest of the panel (16px) */
+aside.workspace-inspector-overview .project-memory-list { padding: 2px 16px 10px; }
+aside.workspace-inspector-overview .side-chat-history { padding: 2px 8px 8px; }
+aside.workspace-inspector-overview .workspace-connectors-disclosure .workspace-inspector-note { padding: 2px 16px 10px 44px; }
+/* connectors: one 28px line each, the letter badge in the icon column, the
+   name under the row label, the status on the right after a coloured dot */
+aside.workspace-inspector-overview .workspace-connectors-disclosure .motion-disclosure-clip { padding-bottom: 4px; }
+aside.workspace-inspector-overview .workspace-connector {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 28px;
+  padding: 2px 16px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--cdt-text);
+}
+aside.workspace-inspector-overview .workspace-connector > span {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-color: var(--cdt-line-strong);
+  font-size: 9px;
+  line-height: 1;
+  color: var(--cdt-text-2);
+}
+aside.workspace-inspector-overview .workspace-connector > div { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+aside.workspace-inspector-overview .workspace-connector small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  margin: 0 0 0 auto;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--cdt-text-3);
+}
+aside.workspace-inspector-overview .workspace-connector small::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--cdt-ctx-soft); }
+aside.workspace-inspector-overview .workspace-connector small[data-connection-status=connected]::before { background: #2f9e6a; }
+aside.workspace-inspector-overview .workspace-connector small[data-connection-status=connecting]::before { background: #f2a600; }
+aside.workspace-inspector-overview .workspace-connector small[data-connection-status=disconnected]::before { background: #d9534f; }
+.side-chat-inspector + .project-memory-inspector, .project-memory-inspector { margin: 0; }
+${ctxHead} {
+  width: auto;
+  min-height: 0;
+  margin: 10px 16px 0;
+  padding: 14px 0 4px;
+  gap: 4px;
+  border: 0 !important;
+  border-top: 1px solid var(--cdt-ctx-track) !important;
+  border-radius: 0;
+  background: none !important;
+}
+${ctxHead} > h2 { order: 1; flex: none; font-size: 13px; font-weight: 400; color: var(--cdt-text); }
+${ctxHead} > svg { order: 2; width: 14px; height: 14px; color: var(--cdt-text-2); }
+${ctxHead} > .workspace-context-capsule { order: 3; margin-left: auto; }
+.workspace-context-details[data-cdt-ctx] { padding: 2px 16px 16px; border: 0; font-size: 13px; }
+.workspace-context-details[data-cdt-ctx] > :not([data-cdt-feature]) { display: none !important; }
+/* ClaudeWeb styles every div in here as a flex row with margins; these win over that */
+.workspace-context-details .cdt-ctx { display: block; margin: 0; font: 13px/1.5 var(--cdt-sans); color: var(--cdt-text); }
+.workspace-context-details .cdt-ctx-used { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 4px 0 8px; }
+.workspace-context-details .cdt-ctx-used > span:last-child { color: var(--cdt-text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.workspace-context-details .cdt-ctx-bar { display: flex; gap: 0; height: 4px; margin: 0 0 12px; overflow: hidden; border-radius: 2px; background: var(--cdt-ctx-track); }
+.workspace-context-details .cdt-ctx-bar > i { flex-shrink: 0; height: 100%; }
+.workspace-context-details .cdt-ctx-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 52px; align-items: center; gap: 0 14px; min-height: 24px; margin: 0; }
+.workspace-context-details .cdt-ctx-row > i { width: 10px; height: 10px; border-radius: 2px; }
+.workspace-context-details .cdt-ctx-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cdt-text-2); }
+.workspace-context-details .cdt-ctx-row > b,
+.workspace-context-details .cdt-ctx-row > em { font-style: normal; font-weight: 400; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.workspace-context-details .cdt-ctx-row > b { color: var(--cdt-text-2); }
+.workspace-context-details .cdt-ctx-row > em { color: var(--cdt-text); }
+.workspace-context-details .cdt-ctx-gap { display: block; height: 24px; margin: 0; }
+.workspace-context-details .cdt-ctx-gap-s { display: block; height: 8px; margin: 0; }
+.workspace-context-details .cdt-ctx-note { margin: 0 0 4px; font-size: 12px; line-height: 1.6; color: var(--cdt-text-3); }
+.workspace-context-details .cdt-ctx-more { margin: 0; font-size: 13px; }
+.workspace-context-details .cdt-ctx-more > summary {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 14px;
+  min-height: 24px;
+  list-style: none;
+  cursor: pointer;
+  color: var(--cdt-text-2);
+}
+.workspace-context-details .cdt-ctx-more > summary::-webkit-details-marker { display: none; }
+.workspace-context-details .cdt-ctx-more > summary::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: currentColor;
+  -webkit-mask: ${ICON_CHEVRON} center / contain no-repeat;
+  mask: ${ICON_CHEVRON} center / contain no-repeat;
+  transition: transform .15s ease-out;
+}
+.workspace-context-details .cdt-ctx-more[open] > summary::before { transform: rotate(90deg); }
+.workspace-context-details .cdt-ctx-more summary span { float: none; }
+.workspace-context-details .cdt-ctx-more > summary > b { font-weight: 400; text-align: right; color: var(--cdt-text-3); font-variant-numeric: tabular-nums; }
+.workspace-context-details .cdt-ctx-more > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; min-height: 22px; margin: 0; padding-left: 24px; align-items: center; font-size: 12px; color: var(--cdt-text-2); }
+.workspace-context-details .cdt-ctx-more > div > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-context-details .cdt-ctx-more > div > b { font-weight: 400; color: var(--cdt-text-3); font-variant-numeric: tabular-nums; }
+`;
 }
 
 function buildCss(s, cjk) {
@@ -525,11 +691,13 @@ ${floating ? `@media (min-width: 768px) {
 .workspace-context-details summary { color: var(--cdt-text); }
 .workspace-context-unavailable { font-size: 13px; color: var(--cdt-text-3); }
 .cdt-env { padding: 12px 16px; border-bottom: 1px solid var(--cdt-line); font-family: var(--cdt-sans); }
-.cdt-env h3 { margin: 0 0 6px; font-size: 14px; font-weight: 400; color: var(--cdt-text-2); }
-.cdt-env-row { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 15px; color: var(--cdt-text); }
-.cdt-env-row > svg { flex-shrink: 0; width: 20px; height: 20px; color: var(--cdt-text-2); }
+.cdt-env h3 { margin: 0 0 4px; font-size: 13px; font-weight: 400; color: var(--cdt-text); }
+.cdt-env-row { display: flex; align-items: center; gap: 12px; min-height: 32px; font-size: 14px; color: var(--cdt-text); }
+.cdt-env-row > svg { flex-shrink: 0; width: 16px; height: 16px; color: var(--cdt-text-2); }
 .cdt-env-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cdt-env-row > small { margin-left: auto; flex-shrink: 0; font-size: 13px; color: var(--cdt-text-3); }
+.cdt-env-row .cdt-env-dim { color: var(--cdt-text-2); }
+.cdt-env-row > small { margin-left: auto; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--cdt-text-2); }
+${s.panelLayout ? panelCss() : ''}
 
 /* ---------- transcript (both tabs) ---------- */
 .workspace-chat { background: var(--cdt-page); }
@@ -1225,8 +1393,14 @@ function ensureEnvironment(mode) {
       folder.className = 'cdt-env-row';
       folder.innerHTML = ICONS.folder;
       const label = document.createElement('span');
-      label.textContent = parent ? `${folderName} · ${parent}` : folderName;
+      label.textContent = folderName;
       label.title = path;
+      if (parent) {
+        const dim = document.createElement('span');
+        dim.className = 'cdt-env-dim';
+        dim.textContent = ` · ${parent}`;
+        label.append(dim);
+      }
       folder.append(label);
       section.append(folder);
     }
@@ -1241,6 +1415,253 @@ function ensureContextOpen(mode) {
   if (!heading) return;
   enh.contextOpened = true;
   if (heading.getAttribute('aria-expanded') === 'false') heading.click();
+}
+
+// ----- right panel: Desktop's context breakdown
+// ClaudeWeb already receives the CLI's breakdown (exact tokens per category,
+// MCP tools, memory files) but prints it as "336.1k". This draws Desktop's
+// version from the same data: "已使用 36%  36.1万 / 100万", a thin stacked bar,
+// categories largest first, then the buffer / free space and the deferred
+// tools, then the MCP tools and memory files lists. Without the data (another
+// ClaudeWeb version) ClaudeWeb's own view stays.
+
+const CTX_TEXT = {
+  zh: {
+    used: (p) => `已使用 ${p}%`,
+    pending: '分类明细会在 Claude 返回数据后显示。',
+    mcpTools: 'MCP 工具',
+    memoryFiles: '记忆文件',
+    names: {
+      messages: '消息', 'system tools': '系统工具', 'mcp tools': 'MCP 工具', skills: 'Skills', 'system prompt': '系统提示词',
+      'mcp server instructions': 'MCP 服务器指令', 'memory files': '记忆文件', 'custom agents': '自定义代理', 'slash commands': '斜杠命令',
+      'autocompact buffer': '自动压缩缓冲区', 'auto-compact buffer': '自动压缩缓冲区', 'free space': '可用空间',
+      'system tools (deferred)': '系统工具（延迟加载）', 'mcp tools (deferred)': 'MCP 工具（延迟加载）',
+    },
+  },
+  en: {
+    used: (p) => `${p}% used`,
+    pending: 'The breakdown appears once Claude reports it.',
+    mcpTools: 'MCP tools',
+    memoryFiles: 'Memory files',
+    names: {},
+  },
+};
+
+// Desktop colours each category itself. The CLI's own colours are terminal
+// theme keys ("purple_FOR_SUBAGENTS_ONLY", "inactive", "warning"…), so they
+// are only used for plain colour names or hex values.
+const CTX_BY_NAME = { messages: '#257de0', 'system tools': '#f47230', 'mcp tools': '#00b894', skills: '#f2a600' };
+const CTX_COLORS = { blue: '#257de0', orange: '#f47230', cyan: '#00b894', green: '#00b894', teal: '#00b894', yellow: '#f2a600', purple: '#8f6cd8', red: '#e5484d' };
+
+const ctxState = { details: null, observer: null, box: null, html: '', open: { mcp: false, mem: false } };
+
+const ctxNum = (v) => {
+  const n = Number(v ?? 0);
+  return Number.isFinite(n) ? n : 0;
+};
+
+function ctxTokens(n) {
+  const one = (x) => (Math.round(x * 10) / 10).toFixed(1).replace(/\.0$/, '');
+  if (uiLocale() === 'zh') return n >= 10000 ? `${one(n / 10000)}万` : Math.round(n).toLocaleString('en-US');
+  if (n >= 1e6) return `${one(n / 1e6)}M`;
+  return n >= 10000 ? `${one(n / 1000)}k` : Math.round(n).toLocaleString('en-US');
+}
+
+function ctxColor(cat) {
+  const name = cat.name.toLowerCase();
+  if (/free space/.test(name)) return 'var(--cdt-ctx-track)';
+  if (/buffer/.test(name) || cat.isDeferred) return 'var(--cdt-ctx-soft)';
+  if (CTX_BY_NAME[name]) return CTX_BY_NAME[name];
+  const c = String(cat.color || '').toLowerCase();
+  if (/^#[0-9a-f]{3,8}$/.test(c)) return c;
+  return CTX_COLORS[c] || 'var(--cdt-ctx-grey)';
+}
+
+const htmlEsc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// The workspace context that holds { contextUsage, contextDetails, ... }.
+function contextSource() {
+  let f = reactFiber(document.querySelector('aside.workspace-inspector-overview'));
+  for (let n = 0; f && n < 250; n += 1, f = f.return) {
+    const v = f.memoizedProps?.value;
+    if (v && typeof v === 'object' && 'contextDetails' in v && 'contextUsage' in v) return v;
+  }
+  return null;
+}
+
+function contextHtml(source, details) {
+  const t = CTX_TEXT[uiLocale()];
+  const m = source.contextDetails && typeof source.contextDetails === 'object' ? source.contextDetails : null;
+  const p = source.contextUsage && typeof source.contextUsage === 'object' ? source.contextUsage : null;
+  const used = ctxNum(m?.totalTokens ?? p?.used);
+  const max = ctxNum(m?.maxTokens ?? p?.total ?? p?.limit);
+  if (!(max > 0)) return '';
+  const pct = (x) => (x / max) * 100;
+  const bar = (segs) => `<div class="cdt-ctx-bar">${segs.filter((g) => g.tokens > 0).map((g) => `<i style="width:${Math.min(100, pct(g.tokens)).toFixed(3)}%;min-width:2px;background:${g.color}"></i>`).join('')}</div>`;
+  let html = `<div class="cdt-ctx-used"><span>${htmlEsc(t.used(Math.round(pct(used))))}</span><span>${htmlEsc(ctxTokens(used))} / ${htmlEsc(ctxTokens(max))}</span></div>`;
+  const cats = (Array.isArray(m?.categories) ? m.categories : [])
+    .filter((c) => c && typeof c === 'object')
+    .map((c) => ({ name: String(c.name || ''), tokens: ctxNum(c.tokens), color: c.color, isDeferred: Boolean(c.isDeferred) }));
+  if (!cats.length) {
+    const note = details.querySelector('.workspace-context-unavailable')?.textContent?.trim();
+    return `${html}${bar([{ tokens: used, color: CTX_COLORS.blue }])}${note ? `<p class="cdt-ctx-note">${htmlEsc(note)}</p>` : ''}`;
+  }
+  const reserve = (c) => /free space|buffer/i.test(c.name);
+  const main = cats.filter((c) => !c.isDeferred && !reserve(c)).sort((a, b) => b.tokens - a.tokens);
+  const kept = cats.filter((c) => !c.isDeferred && reserve(c)).sort((a, b) => Number(/buffer/i.test(b.name)) - Number(/buffer/i.test(a.name)));
+  const deferred = cats.filter((c) => c.isDeferred).sort((a, b) => b.tokens - a.tokens);
+  html += bar([...main, ...kept.filter((c) => /buffer/i.test(c.name))].map((c) => ({ tokens: c.tokens, color: ctxColor(c) })));
+  const label = (name) => t.names[name.toLowerCase()] || name;
+  const row = (c) => `<div class="cdt-ctx-row"><i style="background:${ctxColor(c)}"></i><span title="${htmlEsc(label(c.name))}">${htmlEsc(label(c.name))}</span><b>${htmlEsc(ctxTokens(c.tokens))}</b><em>${c.isDeferred ? '—' : `${pct(c.tokens).toFixed(1)}%`}</em></div>`;
+  html += main.map(row).join('');
+  if (kept.length) html += `<div class="cdt-ctx-gap"></div>${kept.map(row).join('')}`;
+  if (deferred.length) html += `<div class="cdt-ctx-gap-s"></div>${deferred.map(row).join('')}`;
+  const list = (key, title, items) => `<details class="cdt-ctx-more" data-key="${key}"${ctxState.open[key] ? ' open' : ''}><summary><span>${htmlEsc(title)}</span><b>${items.length}</b></summary>${items.map(([text, tokens]) => `<div title="${htmlEsc(text)}"><span>${htmlEsc(text)}</span><b>${htmlEsc(ctxTokens(ctxNum(tokens)))}</b></div>`).join('')}</details>`;
+  const tools = (Array.isArray(m.mcpTools) ? m.mcpTools : []).filter(Boolean).map((x) => [`${x.serverName ? `${x.serverName} · ` : ''}${x.name ?? ''}`, x.tokens]);
+  const files = (Array.isArray(m.memoryFiles) ? m.memoryFiles : []).filter(Boolean).map((x) => [x.path ?? '', x.tokens]);
+  if (tools.length || files.length) html += '<div class="cdt-ctx-gap-s"></div>';
+  if (tools.length) html += list('mcp', t.mcpTools, tools);
+  if (files.length) html += list('mem', t.memoryFiles, files);
+  return html;
+}
+
+function clearContextPanel() {
+  ctxState.observer?.disconnect();
+  ctxState.observer = null;
+  ctxState.box?.remove();
+  ctxState.box = null;
+  ctxState.html = '';
+  if (ctxState.details) delete ctxState.details.dataset.cdtCtx;
+  ctxState.details = null;
+}
+
+function ensureContextPanel() {
+  const details = document.querySelector('aside.workspace-inspector-overview .workspace-context-details');
+  if (details !== ctxState.details) {
+    clearContextPanel();
+    if (!details) return;
+    ctxState.details = details;
+    // ClaudeWeb updates the numbers in place (text changes), which the page-wide observer ignores
+    ctxState.observer = new MutationObserver((records) => {
+      if (records.every((r) => ctxState.box && ctxState.box.contains(r.target))) return;
+      scheduleEnhance();
+    });
+    ctxState.observer.observe(details, { childList: true, subtree: true, characterData: true });
+  }
+  const source = contextSource();
+  const html = source ? contextHtml(source, details) : '';
+  if (!html) {
+    ctxState.box?.remove();
+    ctxState.box = null;
+    ctxState.html = '';
+    delete details.dataset.cdtCtx;
+    return;
+  }
+  if (!ctxState.box || !details.contains(ctxState.box)) {
+    const box = document.createElement('div');
+    box.className = 'cdt-ctx';
+    box.dataset.cdtFeature = 'ctx';
+    box.addEventListener('toggle', (event) => {
+      const d = event.target;
+      if (d?.matches?.('details[data-key]')) ctxState.open[d.dataset.key] = d.open;
+    }, true);
+    details.prepend(box);
+    ctxState.box = box;
+    ctxState.html = '';
+  }
+  if (html !== ctxState.html) {
+    ctxState.box.innerHTML = html;
+    ctxState.html = html;
+  }
+  details.dataset.cdtCtx = '';
+}
+
+// ----- side chats in long sessions
+// ClaudeWeb sends the whole conversation (every message, tool input and tool
+// output) as the side chat's context and its server refuses more than
+// 2,000,000 characters, so long sessions get "could not create the side chat".
+// The request is trimmed on its way out instead: tool payloads and thinking are
+// shortened first, then the oldest messages are left out (with a note saying
+// so), always keeping the recent conversation. Nothing else is touched.
+
+const SIDE_CHAT_LIMIT = 1_950_000;
+const sideFix = { original: null, wrapper: null };
+
+function clip(value, max) {
+  let str = value;
+  if (typeof str !== 'string') {
+    try { str = JSON.stringify(value ?? ''); } catch { str = String(value); }
+  }
+  return str.length > max ? `${str.slice(0, max)}\n…[${str.length - max} more characters left out]` : str;
+}
+
+// returns { context, trimmed, omitted } with context.length <= SIDE_CHAT_LIMIT
+function fitSideChatContext(context) {
+  let messages;
+  try { messages = JSON.parse(context); } catch { messages = null; }
+  if (!Array.isArray(messages)) return { context: context.slice(-SIDE_CHAT_LIMIT), trimmed: true, omitted: 0 };
+  const shrink = (list, max) => list.map((m) => {
+    if (!m || typeof m !== 'object') return m;
+    const out = { ...m };
+    if (out.tool && typeof out.tool === 'object') out.tool = { name: out.tool.name, input: clip(out.tool.input, max), result: clip(out.tool.result, max) };
+    if (out.kind && out.kind !== 'text' && typeof out.text === 'string') out.text = clip(out.text, max);
+    if (typeof out.text === 'string' && out.text.length > max * 10) out.text = clip(out.text, max * 10);
+    return out;
+  });
+  let list = messages;
+  for (const max of [4000, 1500, 400]) {
+    list = shrink(messages, max);
+    const text = JSON.stringify(list);
+    if (text.length <= SIDE_CHAT_LIMIT) return { context: text, trimmed: true, omitted: 0 };
+  }
+  // still too long: keep the most recent messages that fit, after a note
+  const note = (n) => ({ role: 'system', kind: 'text', text: `[${n} earlier messages of the main conversation were left out to fit the side chat's size limit]`, attachments: [] });
+  let lo = 1;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (JSON.stringify([note(mid), ...list.slice(mid)]).length <= SIDE_CHAT_LIMIT) hi = mid;
+    else lo = mid + 1;
+  }
+  const kept = [note(lo), ...list.slice(lo)];
+  const text = JSON.stringify(kept);
+  return text.length <= SIDE_CHAT_LIMIT
+    ? { context: text, trimmed: true, omitted: lo }
+    : { context: text.slice(-SIDE_CHAT_LIMIT), trimmed: true, omitted: lo };
+}
+
+function startSideChatFix() {
+  if (sideFix.wrapper || typeof window.fetch !== 'function') return;
+  const original = window.fetch;
+  const wrapper = function fetch(input, init) {
+    try {
+      const url = typeof input === 'string' ? input : input?.url;
+      const method = String(init?.method || input?.method || 'GET').toUpperCase();
+      if (method === 'POST' && url && typeof init?.body === 'string' && init.body.length > SIDE_CHAT_LIMIT
+        && new URL(url, location.href).pathname === '/api/side-chats') {
+        const body = JSON.parse(init.body);
+        if (typeof body?.context === 'string' && body.context.length > SIDE_CHAT_LIMIT) {
+          const fitted = fitSideChatContext(body.context);
+          body.context = fitted.context;
+          init = { ...init, body: JSON.stringify(body) };
+          notify(fitted.omitted ? L().sideChatTrimmedOld(fitted.omitted) : L().sideChatTrimmed, 'info');
+        }
+      }
+    } catch (err) {
+      console.warn('[claude-desktop-theme] side chat context:', err);
+    }
+    return original.call(this, input, init);
+  };
+  sideFix.original = original;
+  sideFix.wrapper = wrapper;
+  window.fetch = wrapper;
+}
+
+function stopSideChatFix() {
+  if (!sideFix.wrapper) return;
+  if (window.fetch === sideFix.wrapper) window.fetch = sideFix.original;
+  sideFix.wrapper = null;
+  sideFix.original = null;
 }
 
 // ----- dragging conversations in the sidebar
@@ -1633,6 +2054,8 @@ function enhanceAll() {
     ['disclaimer', true, () => ensureDisclaimer(mode)],
     ['speak', s.readAloud, () => ensureSpeakers()],
     ['env', s.environment, () => ensureEnvironment(mode)],
+    ['ctx', s.panelLayout, () => ensureContextPanel()],
+    ['sidechat', s.sideChatFit, () => startSideChatFix()],
   ];
   for (const [name, on, run] of steps) {
     try {
@@ -1640,6 +2063,8 @@ function enhanceAll() {
       else {
         if (name === 'mic') stopDictation();
         if (name === 'speak') stopSpeaking();
+        if (name === 'ctx') clearContextPanel();
+        if (name === 'sidechat') stopSideChatFix();
         removeFeature(name);
       }
     } catch (err) {
@@ -1682,7 +2107,9 @@ function stopEnhancements() {
   stopSpeaking();
   restorePlaceholders();
   stopDragging();
-  for (const name of ['nav', 'mic', 'disclaimer', 'speak', 'env']) removeFeature(name);
+  clearContextPanel();
+  stopSideChatFix();
+  for (const name of ['nav', 'mic', 'disclaimer', 'speak', 'env', 'ctx']) removeFeature(name);
   delete document.documentElement.dataset.cdtMode;
 }
 
@@ -1746,6 +2173,8 @@ const PANEL_TEXT = {
     expandContext: '代码模式自动展开上下文明细',
     hideClawd: '隐藏输入框旁的像素小动物',
     dragSessions: '拖动会话：拖到「置顶」或分区里，并调整顺序',
+    panelLayout: '右侧栏按 Desktop 排版：环境一组，上下文显示「已使用」和分类明细',
+    sideChatFit: '长会话也能开侧边聊天（超过 ClaudeWeb 的上限时自动精简上下文）',
     fonts: '字体',
     status: {
       idle: '尚未加载',
@@ -1778,6 +2207,8 @@ const PANEL_TEXT = {
     expandContext: 'Open the context details in Code mode',
     hideClawd: 'Hide the pixel pet by the composer',
     dragSessions: 'Drag conversations to Pinned or a section, and reorder them',
+    panelLayout: 'Right panel laid out as in Desktop: one Environment group, context usage and breakdown',
+    sideChatFit: 'Side chats in long sessions (context trimmed to ClaudeWeb\'s limit)',
     fonts: 'Fonts',
     status: {
       idle: 'Not loaded yet',
@@ -1858,7 +2289,7 @@ export function mountSettings(container, api) {
   for (const n of [14, 15, 16, 17]) option(g3, 'radio', 'textSize', n, t.sizeHint(n));
 
   const g4 = group(t.features);
-  for (const k of ['dragSessions', 'dictation', 'readAloud', 'navButtons', 'environment', 'expandContext', 'hideClawd']) option(g4, 'checkbox', k, true, t[k]);
+  for (const k of ['dragSessions', 'dictation', 'readAloud', 'navButtons', 'environment', 'panelLayout', 'expandContext', 'sideChatFit', 'hideClawd']) option(g4, 'checkbox', k, true, t[k]);
 
   const g5 = group(t.fonts);
   const fontLine = document.createElement('div');

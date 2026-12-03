@@ -1,7 +1,7 @@
 {
   "name": "claude-desktop-theme",
   "displayName": "Claude Desktop Theme",
-  "version": "2.4.0",
+  "version": "2.6.0",
   "description": "Makes ClaudeWeb look and work like the Claude desktop app, with separate replicas of its Chat and Code tabs: the classic warm palette (or two grey ones), sidebar, messages, composers, dictation, read aloud, back/forward, dragging conversations and the Environment panel. Unofficial; not affiliated with Anthropic.",
   "author": "claude-desktop-theme contributors",
   "icon": "icon.svg",
